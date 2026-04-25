@@ -17,7 +17,18 @@ interface CorridorChartsProps {
 }
 
 const ChartContent: React.FC<CorridorChartsProps> = ({ data = [], title = 'Chart', type = 'line' }) => {
-  if (!data || data.length === 0) {
+  // Validate data structure
+  const isValidData = (arr: unknown[]): arr is ChartData[] => {
+    return Array.isArray(arr) && arr.every(item => 
+      typeof item === 'object' && 
+      item !== null && 
+      'name' in item && 
+      'value' in item &&
+      typeof (item as ChartData).value === 'number'
+    );
+  };
+
+  if (!data || data.length === 0 || !isValidData(data)) {
     return (
       <div className="flex items-center justify-center h-64 text-muted-foreground">
         No data available
