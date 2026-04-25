@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { paymentFlowSchema, type PaymentFlowData } from '@/lib/payment-validation';
+import { paymentFlowSchema, validatePaymentFlow, type PaymentFlowData } from '@/lib/payment-validation';
 
 export const Sep24Flow: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -24,6 +24,13 @@ export const Sep24Flow: React.FC = () => {
   const amount = watch('amount');
 
   const onSubmit = async (data: PaymentFlowData) => {
+    // Validate before submission
+    const validation = validatePaymentFlow(data);
+    if (!validation.valid) {
+      console.error('Validation failed:', validation.errors);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       // Submit payment flow
