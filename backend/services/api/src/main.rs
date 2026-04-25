@@ -982,7 +982,9 @@ async fn main() -> std::io::Result<()> {
                     ),
             )
     })
-    .bind((host.parse::<std::net::IpAddr>().unwrap(), port))?
+    .bind((host.parse::<std::net::IpAddr>()
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, 
+            format!("Invalid host address '{}': {}", host, e)))?, port))?
     .run()
     .await
 }
@@ -1194,14 +1196,19 @@ mod tests {
         assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
 
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
         assert_eq!(json["success"], true);
         assert_eq!(json["data"]["creatorId"], "alex-studio");
-        let total = json["data"]["aggregation"]["totalReviews"].as_u64().unwrap();
+        let total = json["data"]["aggregation"]["totalReviews"].as_u64()
+            .expect("totalReviews should be a valid u64");
         assert!(total >= 1);
-        let avg = json["data"]["aggregation"]["averageRating"].as_f64().unwrap();
+        let avg = json["data"]["aggregation"]["averageRating"].as_f64()
+            .expect("averageRating should be a valid f64");
         assert!(avg > 0.0);
-        assert!(json["data"]["recentReviews"].as_array().unwrap().len() >= 1);
+        let reviews = json["data"]["recentReviews"].as_array()
+            .expect("recentReviews should be an array");
+        assert!(reviews.len() >= 1);
     }
 
     #[actix_web::test]
@@ -1218,7 +1225,8 @@ mod tests {
         assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
 
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
         assert_eq!(json["success"], true);
         assert_eq!(json["data"]["id"], 7);
         assert_eq!(json["data"]["status"], "active");
@@ -1243,7 +1251,8 @@ mod tests {
         assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
 
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
         assert_eq!(json["data"]["aggregation"]["totalReviews"], 0);
         assert_eq!(json["data"]["aggregation"]["averageRating"], 0.0);
     }
@@ -1264,7 +1273,8 @@ mod tests {
         assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
 
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
         assert_eq!(json["success"], true);
         assert_eq!(json["data"]["status"], "released");
         assert!(json["data"]["transaction_id"].is_string());
@@ -1416,7 +1426,8 @@ mod tests {
         assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
 
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
         assert_eq!(json["success"], true);
         assert_eq!(json["data"]["status"], "released");
     }
@@ -1455,13 +1466,15 @@ mod tests {
         let resp = awtest::call_service(&app, req).await;
         assert_eq!(resp.status(), actix_web::http::StatusCode::UNPROCESSABLE_ENTITY);
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
         assert_eq!(json["success"], false);
         assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
         let fields: Vec<&str> = json["error"]["fieldErrors"]
-            .as_array().unwrap()
+            .as_array()
+            .expect("fieldErrors should be an array")
             .iter()
-            .map(|e| e["field"].as_str().unwrap())
+            .filter_map(|e| e["field"].as_str())
             .collect();
         assert!(fields.contains(&"title"));
     }
@@ -1483,11 +1496,13 @@ mod tests {
         let resp = awtest::call_service(&app, req).await;
         assert_eq!(resp.status(), actix_web::http::StatusCode::UNPROCESSABLE_ENTITY);
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
         let fields: Vec<&str> = json["error"]["fieldErrors"]
-            .as_array().unwrap()
+            .as_array()
+            .expect("fieldErrors should be an array")
             .iter()
-            .map(|e| e["field"].as_str().unwrap())
+            .filter_map(|e| e["field"].as_str())
             .collect();
         assert!(fields.contains(&"budget"));
     }
@@ -1509,8 +1524,12 @@ mod tests {
         let resp = awtest::call_service(&app, req).await;
         assert_eq!(resp.status(), actix_web::http::StatusCode::UNPROCESSABLE_ENTITY);
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        let count = json["error"]["fieldErrors"].as_array().unwrap().len();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
+        let count = json["error"]["fieldErrors"]
+            .as_array()
+            .expect("fieldErrors should be an array")
+            .len();
         assert!(count >= 4, "expected at least 4 field errors, got {count}");
     }
 
@@ -1531,7 +1550,8 @@ mod tests {
         let resp = awtest::call_service(&app, req).await;
         assert_eq!(resp.status(), actix_web::http::StatusCode::UNPROCESSABLE_ENTITY);
         let body = awtest::read_body(resp).await;
-        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body)
+            .expect("response body should be valid JSON");
         let fields: Vec<&str> = json["error"]["fieldErrors"]
             .as_array().unwrap()
             .iter()
